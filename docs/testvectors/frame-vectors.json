@@ -1,0 +1,24 @@
+{
+  "description": "Trames Elyon deterministes (nonce et horodatage imposes). Cle : octets 00 a 1f. Chaque trame = en-tete 24 octets || nonce 12 octets || chiffre || tag.",
+  "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "frames": [
+    {
+      "name": "CLIP_TEXT, seq 1",
+      "nonce": "a1a2a3a40000000000000001",
+      "frame_type": 16,
+      "seq": 1,
+      "timestamp_ms": 1700000000000,
+      "payload": "426f6e6a6f757220456c796f6e",
+      "frame": "454c011000000000000000010000018bcfe568000000001da1a2a3a40000000000000001a916769735a422a67fc73815225f22312045d366e07811115fd6264366"
+    },
+    {
+      "name": "PING sans charge utile, seq 2",
+      "nonce": "a1a2a3a40000000000000002",
+      "frame_type": 48,
+      "seq": 2,
+      "timestamp_ms": 1700000000500,
+      "payload": "",
+      "frame": "454c013000000000000000020000018bcfe569f400000010a1a2a3a40000000000000002e243a28d37b6cabb79eecdfea11d5c2f"
+    }
+  ]
+}
