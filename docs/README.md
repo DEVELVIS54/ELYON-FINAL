@@ -12,6 +12,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/crypto.md | Module crypto (Go) |
 | modules/protocol.md | Module protocol (Go) |
 | modules/history.md | Module history (Go) |
+| modules/clipboard.md | Module clipboard (Go) |
 
 ## État d'avancement
 
@@ -20,7 +21,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | crypto | PC (Go) | Validé (10 tests) |
 | protocol | PC (Go) | Validé (16 tests) |
 | history | PC (Go) | Validé (16 tests) |
-| clipboard | PC (Go) | À faire (prochain module) |
+| clipboard | PC (Go) | Validé (24 tests + 7 tests d'intégration Windows) |
 | store, config | PC (Go) | À faire |
 | pairing, tray | PC (Go) | À faire |
 | net | PC (Go) | À faire (validation avec le téléphone) |
