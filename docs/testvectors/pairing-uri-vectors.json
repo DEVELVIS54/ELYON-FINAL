@@ -1,0 +1,121 @@
+{
+  "description": "Vecteurs d'URI d'appairage (QR code). Cle : octets 00 a 1f. Jeton : octets a0 a1 ... af. Une URI valide doit etre acceptee et se re-encoder en canonical_uri ; une URI invalide doit etre refusee.",
+  "valid": [
+    {
+      "name": "IPv4",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "canonical_uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "ip": "192.168.43.1",
+      "port": 41234,
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "name": "IPv6 (deux-points encodes)",
+      "uri": "elyon://pair?v=1&ip=fe80%3A%3A1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "canonical_uri": "elyon://pair?v=1&ip=fe80%3A%3A1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "ip": "fe80::1",
+      "port": 41234,
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "name": "UUID en majuscules (normalise en minuscules)",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123E4567-E89B-12D3-A456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "canonical_uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw",
+      "ip": "192.168.43.1",
+      "port": 41234,
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token_hex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "chaine vide",
+      "uri": ""
+    },
+    {
+      "name": "mauvais schema",
+      "uri": "http://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "mauvais hote",
+      "uri": "elyon://other?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "chemin present",
+      "uri": "elyon://pair/x?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "identifiants dans l'URI",
+      "uri": "elyon://a@pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "fragment",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw#x"
+    },
+    {
+      "name": "espace dans l'URI",
+      "uri": "elyon://pair?v=1&ip= 192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "version inconnue",
+      "uri": "elyon://pair?v=2&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "parametre inconnu",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw&extra=1"
+    },
+    {
+      "name": "parametre duplique",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw&port=41234"
+    },
+    {
+      "name": "cle manquante",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "jeton manquant",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    {
+      "name": "adresse IP invalide",
+      "uri": "elyon://pair?v=1&ip=999.1.1.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "port trop petit",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=80&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "port trop grand",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=65536&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "port avec zero initial",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=041234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "uuid trop court",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-42661417400&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "cle avec remplissage '='",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "cle de 16 octets",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODw&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "cle non canonique",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh9&token=oKGio6SlpqeoqaqrrK2urw"
+    },
+    {
+      "name": "jeton de 15 octets",
+      "uri": "elyon://pair?v=1&ip=192.168.43.1&port=41234&uuid=123e4567-e89b-12d3-a456-426614174000&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&token=oKGio6SlpqeoqaqrrK2u"
+    }
+  ]
+}
