@@ -13,6 +13,9 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/protocol.md | Module protocol (Go) |
 | modules/history.md | Module history (Go) |
 | modules/clipboard.md | Module clipboard (Go) |
+| modules/config.md | Module config (Go) |
+| modules/store.md | Module store (Go) |
+| modules/pairing.md | Module pairing (Go), avec la spécification de l'URI |
 
 ## État d'avancement
 
@@ -22,8 +25,10 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | protocol | PC (Go) | Validé (16 tests) |
 | history | PC (Go) | Validé (16 tests) |
 | clipboard | PC (Go) | Validé (24 tests + 7 tests d'intégration Windows) |
-| store, config | PC (Go) | À faire |
-| pairing, tray | PC (Go) | À faire |
+| config | PC (Go) | Implémenté (10 tests) ; validation Windows à confirmer |
+| store | PC (Go) | Implémenté (20 tests portables + 7 tests DPAPI) ; validation Windows à confirmer |
+| pairing | PC (Go) | Implémenté (27 tests + fuzzing) ; validation Windows à confirmer |
+| tray | PC (Go) | À faire (prochain module) |
 | net | PC (Go) | À faire (validation avec le téléphone) |
 | transfer | PC (Go) | À faire |
 | Android (Kotlin) | Mobile | En attente du téléphone |
