@@ -16,6 +16,9 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/config.md | Module config (Go) |
 | modules/store.md | Module store (Go) |
 | modules/pairing.md | Module pairing (Go), avec la spécification de l'URI |
+| modules/net.md | Module net (Go), avec la spécification de la poignée de main et de l'annonce mDNS |
+| modules/tray.md | Module tray (Go) : icône de la zone de notification |
+| modules/app.md | Application Windows (cmd/elyon), avec le contenu des trames presse-papiers |
 
 ## État d'avancement
 
@@ -24,13 +27,14 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | crypto | PC (Go) | Validé (10 tests) |
 | protocol | PC (Go) | Validé (16 tests) |
 | history | PC (Go) | Validé (16 tests) |
-| clipboard | PC (Go) | Validé (24 tests + 7 tests d'intégration Windows) |
+| clipboard | PC (Go) | Validé (24 tests + 7 tests d'intégration Windows) ; ajout payload.go (3 tests) à confirmer |
 | config | PC (Go) | Implémenté (10 tests) ; validation Windows à confirmer |
 | store | PC (Go) | Implémenté (20 tests portables + 7 tests DPAPI) ; validation Windows à confirmer |
-| pairing | PC (Go) | Implémenté (27 tests + fuzzing) ; validation Windows à confirmer |
-| tray | PC (Go) | À faire (prochain module) |
-| net | PC (Go) | À faire (validation avec le téléphone) |
-| transfer | PC (Go) | À faire |
+| pairing | PC (Go) | Implémenté (29 tests + fuzzing, dont SessionKeys pour le module net) ; validation Windows à confirmer |
+| net | PC (Go) | Implémenté (35 tests + fuzzing) ; validation Windows à confirmer, puis avec le téléphone |
+| tray | PC (Go) | Implémenté (3 tests) ; vérification visuelle sous Windows à faire |
+| main (cmd/elyon) | PC (Go) | Implémenté (18 tests) ; lancement sous Windows à confirmer |
+| transfer | PC (Go) | À faire (prochain module) |
 | Android (Kotlin) | Mobile | En attente du téléphone |
 
 ## Conventions de travail
@@ -45,4 +49,5 @@ Depuis le dossier elyon-desktop :
 
 - go test ./... -count=1 (tous les tests)
 - go vet ./... (analyse statique)
-- gofmt -l ./internal (fichiers mal formatés)
+- gofmt -l ./internal ./cmd (fichiers mal formatés)
+- go run ./cmd/elyon (lancer Elyon)

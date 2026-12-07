@@ -2,7 +2,7 @@
 
 Chemin : elyon-desktop/internal/pairing/
 
-Statut : implémenté. 27 tests et 1 cible de fuzzing passent dans l'environnement de développement (avec le détecteur de courses). Le QR code a été décodé avec un lecteur indépendant (zbar). À confirmer sur le PC Windows : `go test ./internal/pairing/ -v` (28 PASS attendus) et `go run ./cmd/pairdemo` (le QR code doit se scanner).
+Statut : implémenté. 29 tests et 1 cible de fuzzing passent dans l'environnement de développement (avec le détecteur de courses). Le QR code a été décodé avec un lecteur indépendant (zbar). À confirmer sur le PC Windows : `go test ./internal/pairing/ -v` (30 PASS attendus) et `go run ./cmd/pairdemo` (le QR code doit se scanner).
 
 ## Rôle
 
@@ -15,6 +15,7 @@ Côté PC : crée la clé K_master et le jeton à usage unique, fabrique l'URI d
 | pairing.go | Constantes, erreurs, NewUUID |
 | offer.go | Offer : URI et ParseURI (validation stricte) |
 | session.go | Session : URI, Pair, Cancel, expiration |
+| keys.go | Session.SessionKeys : clés de session pour la poignée de main du module net |
 | qr.go, qr_matrix.go, qr_render.go | Encodeur de QR code sans dépendance (PNG et texte) |
 | cmd/pairdemo | Outil qui ouvre une session et écrit le QR code en PNG |
 
@@ -26,7 +27,7 @@ Côté PC : crée la clé K_master et le jeton à usage unique, fabrique l'URI d
 4. Session.Pair compare le jeton en temps constant et enregistre K_master dans le coffre sous l'UUID du téléphone.
 5. La session se ferme (réussite, expiration, annulation ou verrouillage), les secrets sont écrasés par des zéros et OnClose est appelé une fois.
 
-Les messages échangés à l'étape 3 relèvent du module net, qui n'est pas encore écrit.
+Les messages échangés à l'étape 3 relèvent du module net (voir docs/modules/net.md).
 
 ## Spécification de l'URI (pour la version Android)
 
@@ -66,6 +67,7 @@ Mode octets, correction d'erreur de niveau M, versions 1 à 10 (213 octets au pl
 | Session.URI() | URI du QR code tant que la session est en attente |
 | Session.Pair(jeton, uuidTelephone, coffre) | Valide le jeton et enregistre la clé |
 | Session.Cancel(), State(), ExpiresAt() | Annulation et état |
+| Session.SessionKeys(sel) | Clés de session dérivées de K_master pour le module net, sans exposer K_master ni consommer le jeton |
 | ParseURI(texte), Offer.URI() | Lecture et écriture strictes de l'URI |
 | EncodeQR(octets), QR.PNG(échelle), QR.Text(fondSombre) | QR code |
 | NewUUID() | UUID version 4 |

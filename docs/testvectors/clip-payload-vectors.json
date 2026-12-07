@@ -1,0 +1,33 @@
+{
+  "description": "Contenu des trames CLIP_TEXT (0x10 : texte UTF-8) et CLIP_RICH_TEXT (0x11 : longueur du texte sur 4 octets big-endian, texte, HTML). Genere par un script Python independant.",
+  "payloads": [
+    {
+      "name": "texte simple",
+      "frame_type": 16,
+      "text": "Bonjour Elyon",
+      "html": "",
+      "payload": "426f6e6a6f757220456c796f6e"
+    },
+    {
+      "name": "texte riche",
+      "frame_type": 17,
+      "text": "gras",
+      "html": "<b>gras</b>",
+      "payload": "00000004677261733c623e677261733c2f623e"
+    },
+    {
+      "name": "HTML seul",
+      "frame_type": 17,
+      "text": "",
+      "html": "<i>seul</i>",
+      "payload": "000000003c693e7365756c3c2f693e"
+    },
+    {
+      "name": "Unicode",
+      "frame_type": 17,
+      "text": "é漢😀",
+      "html": "<p>é漢😀</p>",
+      "payload": "00000009c3a9e6bca2f09f98803c703ec3a9e6bca2f09f98803c2f703e"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "description": "Poignee de main du module net (HELLO de 36 octets, sel de session, cles, PAIR_ACK, identifiant mDNS). Genere par un script Python independant de l'implementation Go.",
+  "k_master": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "pc_uuid": "123e4567-e89b-12d3-a456-426614174000",
+  "phone_uuid": "9b2c1d3e-4f56-4a78-8b9c-0d1e2f3a4b5c",
+  "token": "404142434445464748494a4b4c4d4e4f",
+  "phone_half_salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+  "pc_half_salt": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+  "hellos": [
+    {
+      "name": "telephone -> PC, appairage (PAIR)",
+      "code": 1,
+      "uuid": "9b2c1d3e-4f56-4a78-8b9c-0d1e2f3a4b5c",
+      "salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "bytes": "454801019b2c1d3e4f564a788b9c0d1e2f3a4b5ca0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "name": "telephone -> PC, reconnexion (RESUME)",
+      "code": 2,
+      "uuid": "9b2c1d3e-4f56-4a78-8b9c-0d1e2f3a4b5c",
+      "salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "bytes": "454801029b2c1d3e4f564a788b9c0d1e2f3a4b5ca0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "name": "PC -> telephone, OK",
+      "code": 0,
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "salt": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "bytes": "45480100123e4567e89b12d3a456426614174000b0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "name": "PC -> telephone, refus : telephone inconnu",
+      "code": 2,
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "salt": "00000000000000000000000000000000",
+      "bytes": "45480102123e4567e89b12d3a45642661417400000000000000000000000000000000000"
+    }
+  ],
+  "session_salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+  "key_pc_to_android": "bf562701b2e6ccab5c9a3bd1ae586c295bcf2fedfb1fc5d5da3df933fbae37e6",
+  "key_android_to_pc": "4066b40b31f6ee87a7c515178a4cffcc761f838397e8a6bfc97c8bdfe44abfb0",
+  "pair_ack_payload": "404142434445464748494a4b4c4d4e4f9b2c1d3e4f564a788b9c0d1e2f3a4b5c",
+  "mdns_id": "0d1f25d7facfeba6"
+}
