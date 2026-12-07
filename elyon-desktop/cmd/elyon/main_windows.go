@@ -206,6 +206,9 @@ func run() int {
 		messageBox(fmt.Sprintf("Elyon ne peut pas ecouter sur le port %d : %v", settings.Network.Port, err), mbIconError)
 		return 1
 	}
+	// Le port est lu sur l'ecouteur lui-meme : srv.Port() vaut 0 tant que la
+	// goroutine ci-dessous n'a pas encore appele Serve.
+	listenPort := ln.Addr().(*stdnet.TCPAddr).Port
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -222,7 +225,7 @@ func run() int {
 	// L'annonce mDNS est utile mais pas indispensable (le telephone garde la
 	// derniere adresse connue).
 	if resp, err := net.NewResponder(net.ResponderConfig{
-		DeviceUUID: deviceUUID, Port: srv.Port(), Addrs: net.PrivateIPv4s, Logf: logf,
+		DeviceUUID: deviceUUID, Port: listenPort, Addrs: net.PrivateIPv4s, Logf: logf,
 	}); err != nil {
 		logf("mDNS indisponible : %v", err)
 	} else if err := resp.Start(); err != nil {
@@ -262,7 +265,7 @@ func run() int {
 				tr.Notify("Elyon", "Aucun reseau local : connectez le PC au Wi-Fi ou au cable.")
 				return
 			}
-			qr, err := app.StartPairing(ips[0].String(), srv.Port(), deviceUUID)
+			qr, err := app.StartPairing(ips[0].String(), listenPort, deviceUUID)
 			if err != nil {
 				logf("appairage impossible : %v", err)
 				tr.Notify("Elyon", "Appairage impossible.")
@@ -313,7 +316,7 @@ func run() int {
 		}
 	}
 
-	logf("Elyon demarre (port %d)", srv.Port())
+	logf("Elyon demarre (port %d)", listenPort)
 	if err := tr.Run(func(err error) {
 		if err == nil {
 			go refresh()
