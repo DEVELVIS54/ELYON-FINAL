@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"elyon/internal/pairing"
 	"elyon/internal/protocol"
 	"elyon/internal/store"
+	"elyon/internal/transfer"
 	"elyon/internal/tray"
 )
 
@@ -115,10 +117,40 @@ func run() int {
 			Pairing:   app.Pairing(),
 		})
 	}
+	ctx, stopTransfers := context.WithCancel(context.Background())
+	defer stopTransfers()
+	files := transfer.New(transfer.Config{
+		Dir: func() (string, error) {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+			return app.Settings().ReceiveDirOrDefault(home), nil
+		},
+		AutoAcceptMax: func() int64 { return app.Settings().Files.AutoAcceptMaxBytes },
+		Ask: func(_, name string, size int64) bool {
+			return tr.Confirm(fmt.Sprintf("Le telephone veut envoyer le fichier \"%s\" (%s).\n\nL'accepter ?",
+				name, transfer.FormatSize(size)))
+		},
+		OnReceived: func(_, path string) {
+			if app.Settings().System.DiscreetNotifications {
+				tr.Notify("Elyon", "Fichier recu.")
+			} else {
+				tr.Notify("Fichier recu", filepath.Base(path))
+			}
+		},
+		OnFailed: func(_, _ string, err error) {
+			logf("reception de fichier interrompue : %v", withoutPath(err))
+			tr.Notify("Elyon", "Reception de fichier interrompue.")
+		},
+		Logf: logf,
+	})
+	defer files.Close()
 	app = NewApp(AppConfig{
 		Settings:  settings,
 		Clipboard: lis,
 		History:   hist,
+		Files:     files,
 		Peers: func() []Peer {
 			if srv == nil {
 				return nil
@@ -155,10 +187,11 @@ func run() int {
 			}
 		},
 		OnMessage: func(c *net.Conn, m *protocol.Message) {
-			app.OnMessage(c.PeerUUID(), m.Type, m.Payload)
+			app.OnMessage(c, m.Type, m.Payload)
 		},
 		OnDisconnect: func(c *net.Conn, err error) {
 			logf("telephone %s deconnecte : %v", shortID(c.PeerUUID()), err)
+			files.PeerGone(c.PeerUUID())
 			refresh()
 		},
 		Logf: logf,
@@ -237,6 +270,27 @@ func run() int {
 			}
 			tr.ShowQR(qr, qr.Size, "Elyon - scannez avec le telephone")
 			refresh()
+		case tray.CmdSendFile:
+			path, ok := tr.OpenFile("Elyon - envoyer un fichier au telephone")
+			if !ok {
+				return
+			}
+			conns := srv.Conns()
+			if len(conns) == 0 {
+				tr.Notify("Elyon", "Aucun telephone connecte.")
+				return
+			}
+			for _, c := range conns {
+				go func(c *net.Conn) {
+					if err := files.SendFile(ctx, c, path); err != nil {
+						err = withoutPath(err)
+						logf("envoi de fichier vers %s impossible : %v", shortID(c.PeerUUID()), err)
+						tr.Notify("Elyon", "Envoi impossible : "+err.Error())
+						return
+					}
+					tr.Notify("Elyon", "Fichier envoye.")
+				}(c)
+			}
 		case tray.CmdPause:
 			app.TogglePause()
 			refresh()

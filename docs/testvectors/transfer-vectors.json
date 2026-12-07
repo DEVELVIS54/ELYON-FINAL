@@ -1,0 +1,70 @@
+{
+  "description": "Contenu des trames de fichier (FILE_OFFER 0x20, FILE_BLOCK 0x21, FILE_END 0x22, FILE_ACCEPT 0x23, FILE_CANCEL 0x24). Entiers en big-endian. Genere par un script Python independant.",
+  "id": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+  "frames": [
+    {
+      "name": "offre simple",
+      "frame_type": 32,
+      "size": 14,
+      "file_name": "note.txt",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf000000000000000e00086e6f74652e747874"
+    },
+    {
+      "name": "offre Unicode",
+      "frame_type": 32,
+      "size": 5368709120,
+      "file_name": "été 漢字.png",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf00000001400000000010c3a974c3a920e6bca2e5ad972e706e67"
+    },
+    {
+      "name": "offre vide",
+      "frame_type": 32,
+      "size": 0,
+      "file_name": "vide.bin",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf00000000000000000008766964652e62696e"
+    },
+    {
+      "name": "acceptation",
+      "frame_type": 35,
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "name": "premier bloc",
+      "frame_type": 33,
+      "offset": 0,
+      "data": "426f6e6a6f757220456c796f6e0a",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0000000000000000426f6e6a6f757220456c796f6e0a"
+    },
+    {
+      "name": "bloc suivant",
+      "frame_type": 33,
+      "offset": 262144,
+      "data": "00ff",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf000000000004000000ff"
+    },
+    {
+      "name": "fin",
+      "frame_type": 34,
+      "sha256": "66072923f491e8b456dc73531d78c72d638974b3484c48e4aa8186b25b595fc1",
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf66072923f491e8b456dc73531d78c72d638974b3484c48e4aa8186b25b595fc1"
+    },
+    {
+      "name": "annulation : refus",
+      "frame_type": 36,
+      "reason": 1,
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf01"
+    },
+    {
+      "name": "annulation : fichier altere",
+      "frame_type": 36,
+      "reason": 6,
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf06"
+    },
+    {
+      "name": "annulation : delai depasse",
+      "frame_type": 36,
+      "reason": 7,
+      "payload": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf07"
+    }
+  ]
+}

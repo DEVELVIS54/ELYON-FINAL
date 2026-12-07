@@ -34,6 +34,8 @@ Les 24 premiers octets forment l'en-tête, utilisé tel quel comme AAD (données
 | 0x20 | FILE_OFFER | Proposition de fichier |
 | 0x21 | FILE_BLOCK | Bloc de fichier |
 | 0x22 | FILE_END | Fin de fichier |
+| 0x23 | FILE_ACCEPT | Fichier accepté par le destinataire |
+| 0x24 | FILE_CANCEL | Fichier refusé ou transfert annulé |
 | 0x30 | PING | Keepalive |
 | 0x3F | CLOSE | Fermeture propre |
 

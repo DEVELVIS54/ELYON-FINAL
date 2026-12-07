@@ -15,6 +15,7 @@ Affiche Elyon dans la zone de notification de Windows : icône, info-bulle d'ét
 | tray.go | Partie portable : commandes, état, texte d'état, info-bulle, contenu du menu |
 | tray_windows.go | Icône (Shell_NotifyIconW), menu, bulles, fenêtre du QR code (dessin GDI), confirmation |
 | win32_windows.go | Constantes, fonctions et structures Win32 (syscall, sans dépendance) |
+| openfile_windows.go | Boîte de choix de fichier (GetOpenFileNameW) |
 | tray_other.go | Remplaçants hors Windows (Run renvoie ErrUnsupported) |
 | tray_test.go | Tests de la partie portable |
 
@@ -28,6 +29,7 @@ Affiche Elyon dans la zone de notification de Windows : icône, info-bulle d'ét
 | Notify(titre, texte) | Bulle de notification |
 | ShowQR(qr, taille, titre) / CloseQR() | Fenêtre du QR code (toujours au premier plan) |
 | Confirm(texte) | Question oui/non |
+| OpenFile(titre) | Boîte de choix d'un fichier ; renvoie le chemin, ou false si annulée |
 | Stop() | Retire l'icône et termine Run |
 
 Toutes les méthodes sauf Run peuvent être appelées depuis n'importe quelle goroutine : elles postent un message à la fenêtre cachée de l'icône. OnCommand et OnQRClosed sont appelés dans une goroutine à part, pour ne jamais bloquer la boucle de messages.
@@ -36,10 +38,11 @@ Toutes les méthodes sauf Run peuvent être appelées depuis n'importe quelle go
 
 1. Ligne d'état (grisée) : « Aucun telephone appaire », « Aucun telephone connecte », « 1 telephone connecte » ou « N telephones connectes ».
 2. Appairer un telephone... (grisé pendant un appairage)
-3. Mettre la synchronisation en pause (cochée en pause)
-4. Vider l'historique
-5. Oublier les telephones appaires (grisé sans téléphone appairé, demande confirmation)
-6. Quitter Elyon
+3. Envoyer un fichier... (grisé sans téléphone connecté ; ouvre la boîte de choix de fichier de Windows)
+4. Mettre la synchronisation en pause (cochée en pause)
+5. Vider l'historique
+6. Oublier les telephones appaires (grisé sans téléphone appairé, demande confirmation)
+7. Quitter Elyon
 
 ## Sécurité
 

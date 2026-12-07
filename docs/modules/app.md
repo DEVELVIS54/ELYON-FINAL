@@ -2,7 +2,7 @@
 
 Chemin : elyon-desktop/cmd/elyon/
 
-Statut : implémenté. 18 tests portables passent (avec le détecteur de courses) ; le programme compile pour Windows. À confirmer sur le PC : lancement, icône, appairage, puis échange avec le téléphone quand la partie Android existera.
+Statut : implémenté. 20 tests portables passent (avec le détecteur de courses) ; le programme compile pour Windows. À confirmer sur le PC : lancement, icône, appairage, puis échange avec le téléphone quand la partie Android existera.
 
 ## Rôle
 
@@ -16,7 +16,7 @@ Point d'entrée d'Elyon sur le PC. Il relie le presse-papiers (clipboard), le se
 | main_windows.go | Démarrage, instance unique, journal, serveur, mDNS, presse-papiers, menu, arrêt |
 | logwriter.go | Écrivain de journal borné |
 | main_other.go | Hors Windows : message d'erreur |
-| app_test.go | 18 tests |
+| app_test.go | 20 tests |
 
 ## Démarrage
 
@@ -42,7 +42,13 @@ Point d'entrée d'Elyon sur le PC. Il relie le presse-papiers (clipboard), le se
 - rich_text à false : seul le texte part et arrive ; une copie sans texte (HTML seul) est ignorée.
 - Une copie reçue est écrite dans le presse-papiers (le verrou anti-écho évite de la renvoyer), ajoutée à l'historique puis relayée aux autres téléphones, jamais à son expéditeur.
 - Une écriture du presse-papiers qui échoue n'est ni gardée ni relayée.
-- Les trames de fichier (0x20 à 0x22) sont ignorées en attendant le module transfer.
+- Les trames de fichier (0x20 à 0x24) vont au module transfer (docs/modules/transfer.md). La pause et la direction ne concernent que le presse-papiers.
+
+## Fichiers
+
+- Menu « Envoyer un fichier... » : le fichier choisi part vers tous les téléphones connectés ; une bulle annonce le résultat.
+- Réception : accepté d'office jusqu'à files.auto_accept_max_bytes (10 Mio par défaut), sinon Elyon demande. Le fichier arrive dans files.receive_dir (Téléchargements\Elyon par défaut), sans jamais écraser un fichier existant.
+- Une déconnexion abandonne les transferts du téléphone ; « Quitter Elyon » abandonne tous les transferts et efface les fichiers incomplets.
 
 ## Contenu des trames presse-papiers (spécification pour Android)
 
@@ -61,7 +67,7 @@ Le journal ne contient ni contenu du presse-papiers, ni clé, ni URI d'appairage
 
 ## Vérification sous Windows
 
-1. `go test ./cmd/elyon/ -v` : 18 PASS.
+1. `go test ./cmd/elyon/ -v` : 20 PASS.
 2. `go run ./cmd/elyon` puis le scénario de docs/modules/tray.md.
 3. Pour un exécutable sans fenêtre de console : `go build -ldflags "-H=windowsgui" -o elyon.exe ./cmd/elyon`.
 4. Au premier lancement, Windows demande l'autorisation du pare-feu : cocher « Réseaux privés ».

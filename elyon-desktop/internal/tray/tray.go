@@ -19,6 +19,7 @@ const (
 	CmdClearHistory Command = 3
 	CmdUnpairAll    Command = 4
 	CmdQuit         Command = 5
+	CmdSendFile     Command = 6
 )
 
 // ErrUnsupported est renvoyee hors de Windows.
@@ -80,6 +81,7 @@ func Menu(s State) []Item {
 		{Label: StatusText(s), Disabled: true},
 		{Separator: true},
 		pair,
+		{Cmd: CmdSendFile, Label: "Envoyer un fichier...", Disabled: s.Connected == 0},
 		pause,
 		{Cmd: CmdClearHistory, Label: "Vider l'historique"},
 		{Cmd: CmdUnpairAll, Label: "Oublier les telephones appaires", Disabled: s.Paired == 0},

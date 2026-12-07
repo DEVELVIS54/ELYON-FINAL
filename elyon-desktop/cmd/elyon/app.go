@@ -7,6 +7,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"sync"
 	"time"
 
@@ -16,12 +18,15 @@ import (
 	"elyon/internal/net"
 	"elyon/internal/pairing"
 	"elyon/internal/protocol"
+	"elyon/internal/transfer"
 )
 
 // Peer est un telephone connecte (*net.Conn convient).
-type Peer interface {
-	PeerUUID() string
-	Send(t protocol.FrameType, payload []byte) error
+type Peer = transfer.Peer
+
+// FileHandler traite les trames de fichier (*transfer.Manager convient).
+type FileHandler interface {
+	Handle(p transfer.Peer, t protocol.FrameType, payload []byte) bool
 }
 
 // ClipboardWriter ecrit dans le presse-papiers local (*clipboard.Listener convient).
@@ -34,6 +39,8 @@ type AppConfig struct {
 	Settings  config.Settings
 	Clipboard ClipboardWriter
 	History   *history.History
+	// Files recoit les trames de fichier. Peut etre nil.
+	Files FileHandler
 	// Peers renvoie les telephones connectes.
 	Peers func() []Peer
 	// NewID fabrique un identifiant d'element (pairing.NewUUID par defaut).
@@ -147,13 +154,18 @@ func (a *App) OnLocalCopy(ev clipboard.Event) int {
 	return a.sendAll(frameType(isRich), payload, "")
 }
 
-// OnMessage traite un message applicatif recu d'un telephone.
-func (a *App) OnMessage(peer string, t protocol.FrameType, payload []byte) {
+// OnMessage traite un message applicatif recu d'un telephone. Les fichiers
+// ne dependent ni de la pause ni de la direction, qui concernent le
+// presse-papiers.
+func (a *App) OnMessage(p Peer, t protocol.FrameType, payload []byte) {
 	switch t {
 	case protocol.TypeClipText, protocol.TypeClipRichText:
-		a.onRemoteClip(peer, t == protocol.TypeClipRichText, payload)
-	case protocol.TypeFileOffer, protocol.TypeFileBlock, protocol.TypeFileEnd:
-		a.logf("transfert de fichier pas encore pris en charge (trame 0x%02x ignoree)", byte(t))
+		a.onRemoteClip(p.PeerUUID(), t == protocol.TypeClipRichText, payload)
+	case protocol.TypeFileOffer, protocol.TypeFileBlock, protocol.TypeFileEnd,
+		protocol.TypeFileAccept, protocol.TypeFileCancel:
+		if a.cfg.Files == nil || !a.cfg.Files.Handle(p, t, payload) {
+			a.logf("trame de fichier 0x%02x ignoree", byte(t))
+		}
 	default:
 		a.logf("trame 0x%02x inattendue ignoree", byte(t))
 	}
@@ -308,6 +320,16 @@ func shortID(id string) string {
 		return id[:8]
 	}
 	return id
+}
+
+// withoutPath retire le chemin d'une erreur de fichier (les journaux ne
+// contiennent pas de chemins, qui peuvent reveler des noms personnels).
+func withoutPath(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return fmt.Errorf("%s : %w", pe.Op, pe.Err)
+	}
+	return err
 }
 
 // PairedPeers extrait les UUID des telephones appaires des noms du coffre.

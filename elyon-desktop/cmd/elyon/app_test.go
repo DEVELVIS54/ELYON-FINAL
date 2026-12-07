@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"elyon/internal/history"
 	"elyon/internal/pairing"
 	"elyon/internal/protocol"
+	"elyon/internal/transfer"
 )
 
 type sent struct {
@@ -139,7 +142,7 @@ func TestPauseAndDirection(t *testing.T) {
 			if (sentN > 0) != tc.toPhone {
 				t.Fatalf("PC vers telephone : %d envois", sentN)
 			}
-			app.OnMessage(phoneA, protocol.TypeClipText, []byte("tel"))
+			app.OnMessage(peers[0], protocol.TypeClipText, []byte("tel"))
 			if (clip.writes > 0) != tc.toPC {
 				t.Fatalf("telephone vers PC : %d ecritures", clip.writes)
 			}
@@ -175,7 +178,7 @@ func TestRemoteRichClip(t *testing.T) {
 		t.Fatal(err)
 	}
 	app, clip, hist, peers := newTestApp(t, nil)
-	app.OnMessage(phoneA, protocol.TypeClipRichText, payload)
+	app.OnMessage(peers[0], protocol.TypeClipRichText, payload)
 	if string(clip.text) != "salut" || string(clip.html) != "<b>salut</b>" {
 		t.Fatalf("presse-papiers : %q %q", clip.text, clip.html)
 	}
@@ -188,7 +191,7 @@ func TestRemoteRichClip(t *testing.T) {
 
 	// Texte enrichi desactive : seul le texte est ecrit et relaye.
 	app2, clip2, _, peers2 := newTestApp(t, func(s *config.Settings) { s.Sync.RichText = false })
-	app2.OnMessage(phoneA, protocol.TypeClipRichText, payload)
+	app2.OnMessage(peers2[0], protocol.TypeClipRichText, payload)
 	if string(clip2.text) != "salut" || len(clip2.html) != 0 {
 		t.Fatalf("presse-papiers : %q %q", clip2.text, clip2.html)
 	}
@@ -201,9 +204,9 @@ func TestRemoteInvalidOrUnsupported(t *testing.T) {
 	app, clip, hist, peers := newTestApp(t, nil)
 	var logs []string
 	app.cfg.Logf = func(f string, _ ...any) { logs = append(logs, f) }
-	app.OnMessage(phoneA, protocol.TypeClipText, []byte{0xff, 0xfe})        // UTF-8 invalide
-	app.OnMessage(phoneA, protocol.TypeClipRichText, []byte{0, 0, 0, 9, 1}) // longueur fausse
-	app.OnMessage(phoneA, protocol.TypeFileOffer, []byte("x"))
+	app.OnMessage(peers[0], protocol.TypeClipText, []byte{0xff, 0xfe})        // UTF-8 invalide
+	app.OnMessage(peers[0], protocol.TypeClipRichText, []byte{0, 0, 0, 9, 1}) // longueur fausse
+	app.OnMessage(peers[0], protocol.TypeFileOffer, []byte("x"))
 	if clip.writes != 0 || hist.Len() != 0 || len(peers[1].got) != 0 {
 		t.Fatal("un message invalide a ete pris en compte")
 	}
@@ -212,10 +215,31 @@ func TestRemoteInvalidOrUnsupported(t *testing.T) {
 	}
 }
 
+type fakeFiles struct{ got []protocol.FrameType }
+
+func (f *fakeFiles) Handle(_ transfer.Peer, t protocol.FrameType, _ []byte) bool {
+	f.got = append(f.got, t)
+	return true
+}
+
+func TestFileFramesGoToTransfer(t *testing.T) {
+	app, clip, _, peers := newTestApp(t, nil)
+	files := &fakeFiles{}
+	app.cfg.Files = files
+	app.SetPaused(true) // la pause ne concerne que le presse-papiers
+	for _, ft := range []protocol.FrameType{protocol.TypeFileOffer, protocol.TypeFileBlock,
+		protocol.TypeFileEnd, protocol.TypeFileAccept, protocol.TypeFileCancel} {
+		app.OnMessage(peers[0], ft, []byte("x"))
+	}
+	if len(files.got) != 5 || clip.writes != 0 {
+		t.Fatalf("trames transmises : %v", files.got)
+	}
+}
+
 func TestClipboardWriteFailureIsNotRelayed(t *testing.T) {
 	app, clip, hist, peers := newTestApp(t, nil)
 	clip.err = errors.New("occupe")
-	app.OnMessage(phoneA, protocol.TypeClipText, []byte("x"))
+	app.OnMessage(peers[0], protocol.TypeClipText, []byte("x"))
 	if hist.Len() != 0 || len(peers[1].got) != 0 {
 		t.Fatal("copie relayee malgre l'echec d'ecriture")
 	}
@@ -328,6 +352,16 @@ func TestLimitWriter(t *testing.T) {
 	}
 	if n, _ := w.Write([]byte("ijk")); n != 3 || b.String() != "abcde" {
 		t.Fatalf("%d %q", n, b.String())
+	}
+}
+
+func TestWithoutPath(t *testing.T) {
+	_, err := os.Open("/dossier/secret/introuvable.txt")
+	if got := withoutPath(err).Error(); strings.Contains(got, "secret") || !strings.HasPrefix(got, "open") {
+		t.Fatalf("%q", got)
+	}
+	if withoutPath(errors.New("x")).Error() != "x" {
+		t.Fatal("erreur modifiee")
 	}
 }
 

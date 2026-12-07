@@ -23,3 +23,6 @@ func (t *Tray) ShowQR(QRCode, int, string) {}
 func (t *Tray) CloseQR()                   {}
 func (t *Tray) Confirm(text string) bool   { return false }
 func (t *Tray) Stop()                      {}
+
+// OpenFile n'ouvre rien hors de Windows.
+func (t *Tray) OpenFile(title string) (string, bool) { return "", false }

@@ -50,6 +50,8 @@ const (
 	TypeFileOffer    FrameType = 0x20 // proposition de fichier
 	TypeFileBlock    FrameType = 0x21 // bloc de fichier
 	TypeFileEnd      FrameType = 0x22 // fin de fichier
+	TypeFileAccept   FrameType = 0x23 // fichier accepte par le destinataire
+	TypeFileCancel   FrameType = 0x24 // fichier refuse ou transfert annule
 	TypePing         FrameType = 0x30 // keepalive
 	TypeClose        FrameType = 0x3F // fermeture propre
 )
@@ -58,7 +60,7 @@ const (
 func (t FrameType) Valid() bool {
 	switch t {
 	case TypePairAck, TypeClipText, TypeClipRichText,
-		TypeFileOffer, TypeFileBlock, TypeFileEnd,
+		TypeFileOffer, TypeFileBlock, TypeFileEnd, TypeFileAccept, TypeFileCancel,
 		TypePing, TypeClose:
 		return true
 	}

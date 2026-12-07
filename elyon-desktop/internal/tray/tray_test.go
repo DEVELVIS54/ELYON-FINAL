@@ -36,7 +36,7 @@ func TestMenu(t *testing.T) {
 	if !m[0].Disabled || m[0].Cmd != CmdNone || m[0].Label != "Aucun telephone appaire" {
 		t.Fatal("la premiere ligne doit etre l'etat, non cliquable")
 	}
-	if !find(m, CmdUnpairAll).Disabled || find(m, CmdPair).Disabled || find(m, CmdPause).Checked {
+	if !find(m, CmdUnpairAll).Disabled || find(m, CmdPair).Disabled || find(m, CmdPause).Checked || !find(m, CmdSendFile).Disabled {
 		t.Fatal("etat initial du menu incorrect")
 	}
 	if m[len(m)-1].Cmd != CmdQuit {
@@ -45,6 +45,9 @@ func TestMenu(t *testing.T) {
 	m = Menu(State{Paired: 1, Paused: true, Pairing: true})
 	if find(m, CmdUnpairAll).Disabled || !find(m, CmdPair).Disabled || !find(m, CmdPause).Checked {
 		t.Fatal("menu pendant un appairage et en pause incorrect")
+	}
+	if find(Menu(State{Paired: 1, Connected: 1}), CmdSendFile).Disabled {
+		t.Fatal("l'envoi de fichier doit etre possible avec un telephone connecte")
 	}
 	for _, it := range m {
 		if strings.ContainsAny(it.Label, "&\t") {
