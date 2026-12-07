@@ -14,6 +14,7 @@ import (
 
 	"elyon/internal/clipboard"
 	"elyon/internal/config"
+	"elyon/internal/crypto"
 	"elyon/internal/history"
 	"elyon/internal/net"
 	"elyon/internal/pairing"
@@ -49,6 +50,9 @@ type AppConfig struct {
 	Now func() time.Time
 	// OnPairingClosed est appele quand la session d'appairage se ferme.
 	OnPairingClosed func(pairing.State)
+	// OnChange est appele quand l'historique change (fenetre a rafraichir).
+	// Peut etre nil.
+	OnChange func()
 	// Logf recoit des messages sans donnees personnelles. Peut etre nil.
 	Logf func(format string, args ...any)
 }
@@ -61,6 +65,7 @@ type App struct {
 	settings config.Settings
 	paused   bool
 	pairing  *pairing.Session
+	pairQR   *pairing.QR
 }
 
 // NewApp cree l'application.
@@ -245,6 +250,49 @@ func (a *App) remember(payload []byte, rich bool, origin history.Origin, sender 
 	if err != nil && !errors.Is(err, history.ErrClosed) {
 		a.logf("element non garde dans l'historique : %v", err)
 	}
+	if a.cfg.OnChange != nil {
+		a.cfg.OnChange()
+	}
+}
+
+// ErrNoClipboard : aucun presse-papiers n'est branche.
+var ErrNoClipboard = errors.New("presse-papiers indisponible")
+
+// UseHistoryItem remet un element de l'historique dans le presse-papiers du
+// PC et le diffuse aux telephones (il redevient l'element actif). Renvoie
+// history.ErrNotFound si l'element n'existe plus.
+func (a *App) UseHistoryItem(id string) error {
+	if a.cfg.History == nil {
+		return history.ErrNotFound
+	}
+	it, err := a.cfg.History.Get(id)
+	if err != nil {
+		return err
+	}
+	defer crypto.Zeroize(it.Data)
+	if it.Kind != history.KindText && it.Kind != history.KindRichText {
+		return history.ErrNotFound
+	}
+	rich := it.Kind == history.KindRichText
+	text, html, err := clipboard.DecodePayload(rich, it.Data)
+	if err != nil {
+		return err
+	}
+	if a.cfg.Clipboard == nil {
+		return ErrNoClipboard
+	}
+	// L'anti-echo du presse-papiers empeche que cette ecriture revienne
+	// comme une copie locale : la diffusion est faite ici.
+	if err := a.cfg.Clipboard.Write(text, html); err != nil {
+		return err
+	}
+	payload := append([]byte(nil), it.Data...)
+	defer crypto.Zeroize(payload)
+	a.remember(payload, rich, history.OriginLocal, "")
+	if toPhone, _, _ := a.policy(); toPhone {
+		a.sendAll(frameType(rich), payload, "")
+	}
+	return nil
 }
 
 // StartPairing ouvre une nouvelle session d'appairage (la precedente est
@@ -271,6 +319,7 @@ func (a *App) StartPairing(ip string, port int, deviceUUID string) (*pairing.QR,
 	}
 	a.mu.Lock()
 	a.pairing = sess
+	a.pairQR = qr
 	a.mu.Unlock()
 	return qr, nil
 }
@@ -279,6 +328,7 @@ func (a *App) pairingClosed(sess *pairing.Session, st pairing.State) {
 	a.mu.Lock()
 	if a.pairing == sess {
 		a.pairing = nil
+		a.pairQR = nil
 	}
 	a.mu.Unlock()
 	if a.cfg.OnPairingClosed != nil {
@@ -291,6 +341,7 @@ func (a *App) CancelPairing() {
 	a.mu.Lock()
 	sess := a.pairing
 	a.pairing = nil
+	a.pairQR = nil
 	a.mu.Unlock()
 	if sess != nil {
 		sess.Cancel()
@@ -302,6 +353,17 @@ func (a *App) Pairing() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.pairing != nil
+}
+
+// CurrentPairing renvoie le QR code et l'expiration de la session ouverte.
+func (a *App) CurrentPairing() (*pairing.QR, time.Time, bool) {
+	a.mu.Lock()
+	sess, qr := a.pairing, a.pairQR
+	a.mu.Unlock()
+	if sess == nil || qr == nil {
+		return nil, time.Time{}, false
+	}
+	return qr, sess.ExpiresAt(), true
 }
 
 // PairingSession sert de ServerConfig.Pairing pour le serveur reseau.

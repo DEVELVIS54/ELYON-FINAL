@@ -109,13 +109,30 @@ func (t *Tray) Run(ready func(error)) error {
 func registerClass(name string, proc uintptr, hInst uintptr, bg uintptr) error {
 	wc := wndClassEx{lpfnWndProc: proc, hInstance: hInst, lpszClassName: utf16Ptr(name), hbrBackground: bg}
 	wc.cbSize = uint32(unsafe.Sizeof(wc))
-	wc.hIcon, _, _ = procLoadIconW.Call(0, idiApplication)
+	wc.hIcon = appIcon(hInst, false)
+	wc.hIconSm = appIcon(hInst, true)
 	if r, _, e := procRegisterClassExW.Call(ptrOf(&wc)); r == 0 {
 		if errno, ok := e.(syscall.Errno); !ok || errno != errClassAlreadyExists {
 			return fmt.Errorf("tray: RegisterClassExW: %v", e)
 		}
 	}
 	return nil
+}
+
+// appIcon charge l'icone d'Elyon integree a l'executable (petite ou grande
+// taille du systeme) ; a defaut, l'icone generique de Windows.
+func appIcon(hInst uintptr, small bool) uintptr {
+	mx, my := uintptr(smCxIcon), uintptr(smCyIcon)
+	if small {
+		mx, my = smCxSmIcon, smCySmIcon
+	}
+	cx, _, _ := procGetSystemMetrics.Call(mx)
+	cy, _, _ := procGetSystemMetrics.Call(my)
+	if h, _, _ := procLoadImageW.Call(hInst, appIconID, imageIcon, cx, cy, 0); h != 0 {
+		return h
+	}
+	h, _, _ := procLoadIconW.Call(0, idiApplication)
+	return h
 }
 
 func (t *Tray) create() error {
@@ -160,7 +177,8 @@ func (t *Tray) addIcon() bool {
 	nid := t.iconData()
 	nid.uFlags = nifMessage | nifIcon | nifTip
 	nid.uCallbackMessage = wmTrayIcon
-	nid.hIcon, _, _ = procLoadIconW.Call(0, idiApplication)
+	hInst, _, _ := procGetModuleHandleW.Call(0)
+	nid.hIcon = appIcon(hInst, true)
 	copyUTF16(nid.szTip[:], Tooltip(st))
 	r, _, _ := procShellNotifyIconW.Call(nimAdd, ptrOf(&nid))
 	return r != 0
@@ -231,7 +249,12 @@ func (t *Tray) wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	switch {
 	case msg == wmTrayIcon:
 		switch lparam & 0xffff {
-		case wmLButtonUp, wmRButtonUp, wmContextMenu:
+		case wmLButtonUp:
+			// Clic gauche : ouvrir la fenetre ; clic droit : le menu.
+			if t.cfg.OnCommand != nil {
+				go t.cfg.OnCommand(CmdOpen)
+			}
+		case wmRButtonUp, wmContextMenu:
 			t.showMenu(hwnd)
 		}
 		return 0

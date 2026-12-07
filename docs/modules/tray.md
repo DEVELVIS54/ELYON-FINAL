@@ -57,3 +57,18 @@ Toutes les méthodes sauf Run peuvent être appelées depuis n'importe quelle go
 2. `go run ./cmd/elyon` : l'icône apparaît, le menu s'ouvre au clic droit, « Appairer un telephone... » affiche le QR code, sa fermeture annule l'appairage, « Quitter Elyon » retire l'icône.
 
 L'icône assets/elyon.ico est vide pour l'instant : l'icône par défaut de Windows est utilisée.
+
+## Icône
+
+L'icône d'Elyon (cahier des charges 3.8 : presse-papiers et deux flèches de synchronisation, noir sur une tuile blanche arrondie, bord gris pour rester lisible sur fond clair) est intégrée à elyon.exe comme ressource Windows (identifiant 1, avec les informations de version 0.6.0). La zone de notification et la fenêtre du QR code la chargent depuis l'exécutable (LoadImageW, petite taille du système) ; l'icône générique de Windows ne sert plus qu'en secours.
+
+Tout est produit par `go run ./cmd/mkicon` (bibliothèque standard uniquement), ou par `scripts\build-resources.ps1` qui copie aussi l'icône dans la fenêtre Flutter :
+
+| Fichier | Contenu |
+|---|---|
+| assets/elyon.ico | Icône multi-taille (16, 20, 24, 32, 40, 48, 64, 128, 256 px) |
+| assets/elyon.png | Logo 512 px |
+| cmd/elyon/rsrc_windows_amd64.syso, rsrc_windows_386.syso | Objets COFF (section .rsrc) liés automatiquement par `go build` |
+| ui/windows/runner/resources/app_icon.ico | Même icône pour elyon_ui.exe |
+
+Le fichier .syso est écrit directement par mkicon : l'objet produit par cvtres.exe de Visual Studio contient des symboles absolus que l'éditeur de liens de Go refuse.

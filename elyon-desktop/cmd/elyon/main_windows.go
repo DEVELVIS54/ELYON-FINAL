@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"elyon/internal/clipboard"
@@ -24,6 +25,7 @@ import (
 	"elyon/internal/store"
 	"elyon/internal/transfer"
 	"elyon/internal/tray"
+	"elyon/internal/ui"
 )
 
 const (
@@ -51,6 +53,7 @@ const (
 func main() { os.Exit(run()) }
 
 func run() int {
+	tuneMemory(os.Getenv)
 	logger, closeLog := openLog()
 	defer closeLog()
 	logf := logger.Printf
@@ -96,6 +99,8 @@ func run() int {
 		}
 	}, clipboard.NewAntiEcho(clipboard.DefaultEchoWindow, nil))
 
+	started := time.Now()
+	hub := ui.NewHub()
 	var srv *net.Server
 	var app *App
 	// onCommand n'est appele qu'une fois l'icone affichee, donc apres le
@@ -116,6 +121,7 @@ func run() int {
 			Paused:    app.Paused(),
 			Pairing:   app.Pairing(),
 		})
+		hub.Changed()
 	}
 	ctx, stopTransfers := context.WithCancel(context.Background())
 	defer stopTransfers()
@@ -171,7 +177,8 @@ func run() int {
 				tr.Notify("Elyon", "Appairage bloque apres trop d'essais.")
 			}
 		},
-		Logf: logf,
+		OnChange: hub.Changed,
+		Logf:     logf,
 	})
 
 	srv, err = net.NewServer(net.ServerConfig{
@@ -254,26 +261,31 @@ func run() int {
 	}()
 	defer close(done)
 
+	// Actions partagees par le menu de l'icone et la fenetre Elyon.
 	var pairMu sync.Mutex
-	onCommand = func(cmd tray.Command) {
-		switch cmd {
-		case tray.CmdPair:
-			pairMu.Lock()
-			defer pairMu.Unlock()
-			ips := net.PrivateIPv4s()
-			if len(ips) == 0 {
-				tr.Notify("Elyon", "Aucun reseau local : connectez le PC au Wi-Fi ou au cable.")
-				return
-			}
-			qr, err := app.StartPairing(ips[0].String(), listenPort, deviceUUID)
-			if err != nil {
-				logf("appairage impossible : %v", err)
-				tr.Notify("Elyon", "Appairage impossible.")
-				return
-			}
-			tr.ShowQR(qr, qr.Size, "Elyon - scannez avec le telephone")
-			refresh()
-		case tray.CmdSendFile:
+	startPairing := func() (*pairing.QR, error) {
+		pairMu.Lock()
+		defer pairMu.Unlock()
+		ips := net.LocalIPv4s()
+		if len(ips) == 0 {
+			return nil, &ui.UserError{Msg: "Aucun réseau local : connectez le PC au Wi-Fi ou au câble."}
+		}
+		qr, err := app.StartPairing(ips[0].String(), listenPort, deviceUUID)
+		if err != nil {
+			logf("appairage impossible : %v", err)
+			return nil, &ui.UserError{Msg: "Appairage impossible."}
+		}
+		refresh()
+		return qr, nil
+	}
+	// sendFile ouvre le selecteur de fichier puis envoie le fichier choisi a
+	// tous les telephones connectes. Le selecteur est ouvert en arriere-plan :
+	// l'appelant n'attend pas le choix de l'utilisateur.
+	sendFile := func() error {
+		if len(srv.Conns()) == 0 {
+			return &ui.UserError{Msg: "Aucun téléphone connecté."}
+		}
+		go func() {
 			path, ok := tr.OpenFile("Elyon - envoyer un fichier au telephone")
 			if !ok {
 				return
@@ -294,23 +306,119 @@ func run() int {
 					tr.Notify("Elyon", "Fichier envoye.")
 				}(c)
 			}
+		}()
+		return nil
+	}
+	// unpair oublie un telephone ("" : tous) et coupe sa connexion.
+	unpair := func(id string) error {
+		ids := PairedPeers(st.List())
+		if id != "" {
+			found := false
+			for _, p := range ids {
+				if p == id {
+					found = true
+				}
+			}
+			if !found {
+				return ui.ErrNotFound
+			}
+			ids = []string{id}
+		}
+		var failed bool
+		for _, p := range ids {
+			if err := st.DeleteKey(p); err != nil {
+				logf("suppression de la cle de %s impossible : %v", shortID(p), err)
+				failed = true
+			}
+			srv.Disconnect(p)
+		}
+		refresh()
+		if failed {
+			return &ui.UserError{Msg: "Un téléphone n'a pas pu être oublié."}
+		}
+		return nil
+	}
+
+	// API locale de la fenetre Elyon (127.0.0.1, jeton aleatoire).
+	uiSrv, err := ui.Listen(&uiBackend{d: uiDeps{
+		App: app, History: hist, DeviceUUID: deviceUUID, Port: listenPort, Started: started,
+		Paired: func() []string { return PairedPeers(st.List()) },
+		Connected: func() map[string]string {
+			out := map[string]string{}
+			for _, c := range srv.Conns() {
+				addr := ""
+				if a := c.RemoteAddr(); a != nil {
+					addr = a.String()
+				}
+				out[c.PeerUUID()] = addr
+			}
+			return out
+		},
+		Addresses: func() []string {
+			var out []string
+			for _, ip := range net.LocalIPv4s() {
+				out = append(out, ip.String())
+			}
+			return out
+		},
+		Home:         os.UserHomeDir,
+		SaveSettings: st.SaveSettings,
+		StartPairing: func() error { _, err := startPairing(); return err },
+		SendFile:     sendFile,
+		Unpair:       unpair,
+		Quit:         tr.Stop,
+	}}, hub)
+	var window *uiLauncher
+	if err != nil {
+		logf("API de la fenetre indisponible : %v", err)
+	} else {
+		go func() {
+			if err := uiSrv.Serve(); err != nil {
+				logf("API de la fenetre arretee : %v", err)
+			}
+		}()
+		defer uiSrv.Close()
+		window = &uiLauncher{addr: uiSrv.Addr(), token: uiSrv.Token()}
+		defer window.Close()
+	}
+	openWindow := func() {
+		if window == nil {
+			tr.Notify("Elyon", "Fenêtre indisponible.")
+			return
+		}
+		if err := window.Open(); err != nil {
+			logf("ouverture de la fenetre impossible : %v", withoutPath(err))
+			tr.Notify("Elyon", "Fenêtre Elyon introuvable : installez elyon_ui.exe à côté d'elyon.exe.")
+		}
+	}
+
+	onCommand = func(cmd tray.Command) {
+		switch cmd {
+		case tray.CmdOpen:
+			openWindow()
+		case tray.CmdPair:
+			qr, err := startPairing()
+			if err != nil {
+				tr.Notify("Elyon", err.Error())
+				return
+			}
+			tr.ShowQR(qr, qr.Size, "Elyon - scannez avec le telephone")
+		case tray.CmdSendFile:
+			if err := sendFile(); err != nil {
+				tr.Notify("Elyon", err.Error())
+			}
 		case tray.CmdPause:
 			app.TogglePause()
 			refresh()
 		case tray.CmdClearHistory:
 			hist.Clear()
+			hub.Changed()
 			tr.Notify("Elyon", "Historique vide.")
 		case tray.CmdUnpairAll:
 			if !tr.Confirm("Oublier tous les telephones appaires ? Il faudra les appairer a nouveau.") {
 				return
 			}
-			for _, id := range PairedPeers(st.List()) {
-				if err := st.DeleteKey(id); err != nil {
-					logf("suppression de la cle de %s impossible : %v", shortID(id), err)
-				}
-				srv.Disconnect(id)
-			}
-			refresh()
+			_ = unpair("")
 		case tray.CmdQuit:
 			tr.Stop()
 		}
@@ -320,6 +428,9 @@ func run() int {
 	if err := tr.Run(func(err error) {
 		if err == nil {
 			go refresh()
+			if !app.Settings().System.StartInTray {
+				go openWindow()
+			}
 		}
 	}); err != nil {
 		logf("zone de notification indisponible : %v", err)

@@ -20,6 +20,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/tray.md | Module tray (Go) : icône de la zone de notification |
 | modules/transfer.md | Module transfer (Go), avec la spécification des trames de fichier |
 | modules/app.md | Application Windows (cmd/elyon), avec le contenu des trames presse-papiers |
+| modules/ui.md | Fenêtre du PC : API locale (Go) et interface Flutter Windows |
 
 ## État d'avancement
 
@@ -34,9 +35,14 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | pairing | PC (Go) | Implémenté (29 tests + fuzzing, dont SessionKeys pour le module net) ; validation Windows à confirmer |
 | net | PC (Go) | Implémenté (35 tests + fuzzing) ; validation Windows à confirmer, puis avec le téléphone |
 | tray | PC (Go) | Implémenté (3 tests, menu Envoyer un fichier) ; vérification visuelle sous Windows à faire |
-| main (cmd/elyon) | PC (Go) | Implémenté (20 tests) ; lancement sous Windows à confirmer |
+| main (cmd/elyon) | PC (Go) | Validé sous Windows : lancement, icône et version intégrées, budget mémoire mesuré (15,5 Mo historique plein), script de pare-feu |
 | transfer | PC (Go) | Implémenté (17 tests) ; essai réel avec le téléphone à faire |
+| ui (fenêtre du PC) | PC (Go + Flutter) | Implémenté (Go : 14 tests + essai de bout en bout ; Flutter : 11 tests) ; elyon_ui.exe compilé et vérifié à l'écran ; essai avec le téléphone à faire |
 | Android (Kotlin) | Mobile | En attente du téléphone |
+
+## Détecteur de courses
+
+Validé le 7 décembre 2026 : `go test -race ./...` sans aucune course, y compris les 7 tests sur le vrai presse-papiers et trois répétitions des modules concurrents (net, pairing, history, ui, transfer, cmd/elyon). Compilateur C : MinGW-w64 64 bits (WinLibs, gcc 16.2) ; le Clang de Visual Studio et les MinGW 32 bits ne conviennent pas.
 
 ## Conventions de travail
 
@@ -52,3 +58,12 @@ Depuis le dossier elyon-desktop :
 - go vet ./... (analyse statique)
 - gofmt -l ./internal ./cmd (fichiers mal formatés)
 - go run ./cmd/elyon (lancer Elyon)
+- powershell -File scripts\measure.ps1 (mémoire et CPU d'Elyon en cours d'exécution)
+- powershell -File scripts\race.ps1 (tests sous le détecteur de courses ; -Clipboard pour le vrai presse-papiers ; demande MinGW-w64 64 bits)
+- powershell -File scripts\firewall.ps1 (règles du pare-feu, en administrateur ; -Status pour les lister)
+- go run ./cmd/mkicon (régénérer l'icône et les ressources Windows d'elyon.exe)
+
+Depuis le dossier elyon-desktop/ui :
+
+- flutter analyze et flutter test
+- flutter build windows --release (fenêtre elyon_ui.exe)

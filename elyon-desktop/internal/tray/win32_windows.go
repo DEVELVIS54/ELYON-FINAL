@@ -51,6 +51,12 @@ const (
 	swShow       = 5
 
 	idiApplication = 32512
+	appIconID      = 1 // icone d'elyon.exe (cmd/elyon/elyon.rc)
+	imageIcon      = 1
+	smCxIcon       = 11
+	smCyIcon       = 12
+	smCxSmIcon     = 49
+	smCySmIcon     = 50
 	whiteBrush     = 0
 	blackBrush     = 4
 
@@ -80,6 +86,8 @@ var (
 	procPostQuitMessage        = user32.NewProc("PostQuitMessage")
 	procRegisterWindowMessageW = user32.NewProc("RegisterWindowMessageW")
 	procLoadIconW              = user32.NewProc("LoadIconW")
+	procLoadImageW             = user32.NewProc("LoadImageW")
+	procGetSystemMetrics       = user32.NewProc("GetSystemMetrics")
 	procCreatePopupMenu        = user32.NewProc("CreatePopupMenu")
 	procAppendMenuW            = user32.NewProc("AppendMenuW")
 	procTrackPopupMenu         = user32.NewProc("TrackPopupMenu")

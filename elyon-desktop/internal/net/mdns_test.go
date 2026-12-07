@@ -276,3 +276,29 @@ func TestResponderAndLookupOverUDP(t *testing.T) {
 		t.Fatal("un autre PC ne doit pas etre trouve, et l'attente doit etre bornee")
 	}
 }
+
+func TestPreferIPv4(t *testing.T) {
+	a, b, c := net.IPv4(192, 168, 56, 1), net.IPv4(192, 168, 1, 42), net.IPv4(10, 0, 0, 2)
+	got := PreferIPv4([]net.IP{a, b, c}, net.IPv4(192, 168, 1, 42).To4())
+	if !got[0].Equal(b) || !got[1].Equal(a) || !got[2].Equal(c) {
+		t.Fatalf("ordre : %v", got)
+	}
+	got = PreferIPv4([]net.IP{a, b}, net.IPv4(8, 8, 8, 8))
+	if !got[0].Equal(a) || len(got) != 2 {
+		t.Fatalf("adresse preferee absente : ordre conserve attendu, %v", got)
+	}
+	if got := PreferIPv4([]net.IP{a}, nil); len(got) != 1 || !got[0].Equal(a) {
+		t.Fatalf("sans preference : %v", got)
+	}
+}
+
+func TestRouteIPv4(t *testing.T) {
+	ip := RouteIPv4()
+	if ip == nil {
+		t.Skip("aucune route par defaut sur cette machine")
+	}
+	if ip.To4() == nil || ip.IsLoopback() {
+		t.Fatalf("adresse inattendue : %v", ip)
+	}
+	t.Logf("route par defaut : %v ; ordre : %v", ip, LocalIPv4s())
+}

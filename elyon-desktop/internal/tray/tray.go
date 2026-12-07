@@ -20,6 +20,7 @@ const (
 	CmdUnpairAll    Command = 4
 	CmdQuit         Command = 5
 	CmdSendFile     Command = 6
+	CmdOpen         Command = 7 // ouvrir la fenetre Elyon (aussi : clic gauche)
 )
 
 // ErrUnsupported est renvoyee hors de Windows.
@@ -80,6 +81,7 @@ func Menu(s State) []Item {
 	return []Item{
 		{Label: StatusText(s), Disabled: true},
 		{Separator: true},
+		{Cmd: CmdOpen, Label: "Ouvrir Elyon"},
 		pair,
 		{Cmd: CmdSendFile, Label: "Envoyer un fichier...", Disabled: s.Connected == 0},
 		pause,

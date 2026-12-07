@@ -39,6 +39,9 @@ func TestMenu(t *testing.T) {
 	if !find(m, CmdUnpairAll).Disabled || find(m, CmdPair).Disabled || find(m, CmdPause).Checked || !find(m, CmdSendFile).Disabled {
 		t.Fatal("etat initial du menu incorrect")
 	}
+	if m[2].Cmd != CmdOpen || m[2].Disabled {
+		t.Fatal("Ouvrir Elyon doit suivre la ligne d'etat et etre actif")
+	}
 	if m[len(m)-1].Cmd != CmdQuit {
 		t.Fatal("Quitter doit etre la derniere entree")
 	}

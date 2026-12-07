@@ -538,3 +538,43 @@ func (s *lookupState) addrs(wantID string) []string {
 	}
 	return out
 }
+
+// routeProbe est une adresse de documentation (TEST-NET-1, RFC 5737). Une
+// socket UDP « connectee » vers elle n'envoie aucun paquet : le systeme
+// choisit seulement l'interface de la route par defaut.
+const routeProbe = "192.0.2.1:9"
+
+// RouteIPv4 renvoie l'adresse locale de l'interface de la route par defaut,
+// ou nil s'il n'y en a pas (point d'acces sans route, par exemple).
+func RouteIPv4() net.IP {
+	c, err := net.Dial("udp4", routeProbe)
+	if err != nil {
+		return nil
+	}
+	defer c.Close()
+	if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+		if ip4 := a.IP.To4(); ip4 != nil {
+			return ip4
+		}
+	}
+	return nil
+}
+
+// PreferIPv4 place preferred en tete de ips s'il en fait partie ; l'ordre des
+// autres adresses est conserve. Les cartes virtuelles (VirtualBox, Hyper-V)
+// ont aussi des adresses privees : l'adresse de la route par defaut est
+// celle que le telephone peut joindre.
+func PreferIPv4(ips []net.IP, preferred net.IP) []net.IP {
+	out := make([]net.IP, 0, len(ips))
+	for _, ip := range ips {
+		if preferred != nil && ip.Equal(preferred) {
+			out = append([]net.IP{ip}, out...)
+			continue
+		}
+		out = append(out, ip)
+	}
+	return out
+}
+
+// LocalIPv4s renvoie les IPv4 privees, celle de la route par defaut d'abord.
+func LocalIPv4s() []net.IP { return PreferIPv4(PrivateIPv4s(), RouteIPv4()) }

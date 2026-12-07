@@ -71,3 +71,28 @@ Le journal ne contient ni contenu du presse-papiers, ni clé, ni URI d'appairage
 2. `go run ./cmd/elyon` puis le scénario de docs/modules/tray.md.
 3. Pour un exécutable sans fenêtre de console : `go build -ldflags "-H=windowsgui" -o elyon.exe ./cmd/elyon`.
 4. Au premier lancement, Windows demande l'autorisation du pare-feu : cocher « Réseaux privés ».
+
+## Mémoire (budget de la section 2 : 8 à 20 Mo)
+
+Au démarrage, `tuneMemory` (cmd/elyon/memory.go) fixe une limite mémoire souple de 16 Mio (`debug.SetMemoryLimit`) et un ramasse-miettes plus fréquent (`GOGC=50`). Les copies du presse-papiers sont converties plusieurs fois (UTF-16 vers UTF-8, normalisation, charge utile, historique) ; sans limite, Go garde ces tampons et les rend lentement à Windows. Les variables GOGC et GOMEMLIMIT restent prioritaires pour les mesures.
+
+Mesures du 7 décembre 2026 (Windows 11, `scripts\measure.ps1`) :
+
+| Situation | Jeu de travail privé | Mémoire privée engagée | CPU |
+|---|---|---|---|
+| Au repos, historique vide | 4,1 à 5,1 Mo | 14 Mo | 0 % |
+| Historique plein (5 Mio), sans limite | 28,4 Mo | 38,6 Mo | 0 % |
+| Historique plein (5 Mio), avec limite | 15,5 Mo | 26,2 Mo | 0 % |
+
+Le jeu de travail privé est la colonne « Mémoire » du Gestionnaire des tâches : c'est l'indicateur du budget. Les « octets privés » (48 Mo au repos) comptent en plus la part que Windows engage pour les DLL système chargées (shell32, user32, gdi32), commune à toute application de la zone de notification ; ce n'est pas de la mémoire d'Elyon.
+
+## Pare-feu Windows
+
+`scripts\firewall.ps1`, à lancer en administrateur à l'installation (section 11 : « ouverture du port à l'installation ») :
+
+- autorise en entrée, pour elyon.exe seulement, TCP 41234 et UDP 5353 (mDNS), depuis le sous-réseau local uniquement ;
+- par défaut sur les réseaux Privés et de domaine ; `-AllowPublic` pour les réseaux Publics (déconseillé : classer plutôt le Wi-Fi de la maison en réseau Privé) ;
+- retire les règles « Bloquer » créées par Windows quand sa demande a été refusée ou fermée (elles l'emportent sur toute autorisation) et les règles orphelines (elyon.exe disparus, par exemple ceux de `go run`) ;
+- `-Status` liste les règles qui concernent Elyon, `-Uninstall` retire les siennes.
+
+L'onglet Appairage de la fenêtre rappelle cette procédure quand le téléphone ne se connecte pas.
