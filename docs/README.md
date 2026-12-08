@@ -20,6 +20,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/tray.md | Module tray (Go) : icône de la zone de notification |
 | modules/transfer.md | Module transfer (Go), avec la spécification des trames de fichier |
 | modules/app.md | Application Windows (cmd/elyon), avec le contenu des trames presse-papiers |
+| sprint0.md | Sprint 0 : validations Android sur émulateur (tuile, Doze, latence) |
 | modules/ui.md | Fenêtre du PC : API locale (Go) et interface Flutter Windows |
 
 ## État d'avancement
@@ -38,7 +39,8 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | main (cmd/elyon) | PC (Go) | Validé sous Windows : lancement, icône et version intégrées, budget mémoire mesuré (15,5 Mo historique plein), script de pare-feu |
 | transfer | PC (Go) | Implémenté (17 tests) ; essai réel avec le téléphone à faire |
 | ui (fenêtre du PC) | PC (Go + Flutter) | Implémenté (Go : 14 tests + essai de bout en bout ; Flutter : 11 tests) ; elyon_ui.exe compilé et vérifié à l'écran ; essai avec le téléphone à faire |
-| Android (Kotlin) | Mobile | En attente du téléphone |
+| Sprint 0 Android | Émulateur (API 35) | Validé sur émulateur : tuile, refus de lecture en arrière-plan, notification du PC, Doze, latence p95 4,5 ms ; à refaire sur le téléphone (voir sprint0.md) |
+| Android (Kotlin) | Mobile | Code de l'application encore vide ; essai du Sprint 0 dans spikes/clipboard-tile-android |
 
 ## Détecteur de courses
 
