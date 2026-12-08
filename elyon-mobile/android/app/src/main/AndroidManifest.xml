@@ -23,8 +23,11 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false">
 
+        <!-- Interface Flutter dans son propre processus : le service ne charge
+             jamais le moteur Flutter (memoire, voir docs/modules/android.md). -->
         <activity
             android:name=".MainActivity"
+            android:process=":ui"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -78,6 +81,7 @@
 
         <activity
             android:name=".entry.ScanActivity"
+            android:process=":ui"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/NormalTheme" />
@@ -101,6 +105,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Synchronisation chiffree du presse-papiers avec le PC de l'utilisateur sur le reseau local (pair-a-pair, sans serveur)" />
         </service>
+
+        <!-- Liaison interface <-> coeur (meme application, non exportee). -->
+        <service
+            android:name=".service.CoreBridgeService"
+            android:exported="false" />
 
         <receiver
             android:name=".entry.ActionReceiver"

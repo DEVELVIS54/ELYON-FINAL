@@ -7,49 +7,73 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import com.elyon.entry.ClipboardTileService
 import com.elyon.entry.ScanActivity
 import com.elyon.entry.isSensitive
-import com.elyon.service.ElyonCore
+import com.elyon.ipc.CoreClient
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
-import java.util.concurrent.Executors
 
 /**
- * Activite Flutter et pont vers le coeur Kotlin. Flutter n'affiche que
- * l'interface : chaque action passe par le canal « elyon/core » ; l'etat est
- * pousse par le canal d'evenements « elyon/state » a chaque changement.
+ * Activite Flutter, dans son propre processus (« :ui »). Flutter n'affiche
+ * que l'interface : chaque action part vers le coeur (processus principal)
+ * par [CoreClient] ; l'etat revient par le canal « elyon/state ».
+ *
+ * Gestion memoire : le moteur Flutter (environ 50 Mo) ne vit que dans ce
+ * processus. Une minute apres que l'interface a quitte l'ecran, le processus
+ * se termine ; le service reste seul, sans Flutter. Android recree l'activite
+ * a l'identique quand l'utilisateur revient.
  */
 class MainActivity : FlutterActivity() {
-    private val bg = Executors.newSingleThreadExecutor { Thread(it, "elyon-bridge").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
     private var pendingScan: MethodChannel.Result? = null
     private var pendingFiles: MethodChannel.Result? = null
-    private var stateListener: (() -> Unit)? = null
+    private var events: EventChannel.EventSink? = null
+    private val client = CoreClient(this) { st -> events?.success(st) }
 
     companion object {
         private const val REQ_SCAN = 41
         private const val REQ_FILES = 42
         private const val REQ_NOTIF = 43
+        /** Delai avant de liberer le processus de l'interface hors de l'ecran. */
+        const val RELEASE_UI_MS = 60_000L
     }
 
-    private val core get() = ElyonCore.get(this)
+    private val releaseUi = Runnable {
+        if (pendingScan != null || pendingFiles != null) return@Runnable // scan ou choix de fichier en cours
+        client.unbind()
+        Process.killProcess(Process.myPid())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bg.execute { core.start() }
+        client.bind()
+        client.call("start")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        main.removeCallbacks(releaseUi)
     }
 
     override fun onResume() {
         super.onResume()
-        core.kick() // retour au premier plan : reconnexion immediate si besoin
+        client.call("kick") // retour au premier plan : reconnexion immediate si besoin
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) main.postDelayed(releaseUi, RELEASE_UI_MS)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -57,47 +81,41 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         EventChannel(messenger, "elyon/state").setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                val l = { events.success(core.state()) }
-                stateListener = l
-                core.addListener(l)
-                l()
+            override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
+                events = sink
+                client.lastState?.let { sink.success(it) }
             }
 
             override fun onCancel(arguments: Any?) {
-                stateListener?.let { core.removeListener(it) }
-                stateListener = null
+                events = null
             }
         })
 
         MethodChannel(messenger, "elyon/core").setMethodCallHandler { call, result ->
-            fun async(block: () -> Any?) = bg.execute {
-                val r = try { block() } catch (e: Exception) { "Erreur : ${e.message}" }
-                main.post { result.success(r) }
-            }
+            fun core(method: String, args: Map<String, Any?>? = null) = client.call(method, args) { result.success(it) }
             when (call.method) {
-                "state" -> result.success(core.state())
+                "state" -> core("state")
                 "scan" -> {
                     pendingScan = result
                     @Suppress("DEPRECATION")
                     startActivityForResult(Intent(this, ScanActivity::class.java), REQ_SCAN)
                 }
-                "pairUri" -> async { core.pair(call.argument<String>("uri") ?: "") }
+                "pairUri" -> core("pair", mapOf("uri" to (call.argument<String>("uri") ?: "")))
                 "sendClipboard" -> {
+                    // Lecture ici : seule l'activite au premier plan peut lire le presse-papiers.
                     val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                    val msg = when {
-                        clip == null || clip.itemCount == 0 -> "Presse-papiers vide."
-                        isSensitive(clip.description) -> "Contenu sensible ignoré (gestionnaire de mots de passe)."
+                    when {
+                        clip == null || clip.itemCount == 0 -> result.success("Presse-papiers vide.")
+                        isSensitive(clip.description) -> result.success("Contenu sensible ignoré (gestionnaire de mots de passe).")
                         else -> {
                             val item = clip.getItemAt(0)
-                            core.sendClip(item.coerceToText(this)?.toString() ?: "", item.htmlText, "application")
+                            core("sendClip", mapOf("text" to (item.coerceToText(this)?.toString() ?: ""), "html" to item.htmlText))
                         }
                     }
-                    result.success(msg)
                 }
-                "useHistory" -> result.success(core.useHistory(call.argument<String>("id") ?: ""))
-                "deleteHistory" -> result.success(core.history.remove(call.argument<String>("id") ?: ""))
-                "clearHistory" -> { core.history.clear(); result.success(null) }
+                "useHistory" -> core("useHistory", mapOf("id" to call.argument<String>("id")))
+                "deleteHistory" -> core("deleteHistory", mapOf("id" to call.argument<String>("id")))
+                "clearHistory" -> core("clearHistory")
                 "pickFiles" -> {
                     pendingFiles = result
                     @Suppress("DEPRECATION")
@@ -106,14 +124,12 @@ class MainActivity : FlutterActivity() {
                             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQ_FILES,
                     )
                 }
-                "answerFile" -> { core.answerFile(call.argument<String>("id") ?: "", call.argument<Boolean>("accept") == true); result.success(null) }
-                "unpair" -> async { core.unpair(); null }
-                "reconnect" -> { bg.execute { core.start(); core.kick() }; result.success(null) }
-                "updateSettings" -> try {
-                    core.updateSettings(call.arguments as Map<*, *>)
-                    result.success(null)
-                } catch (e: IllegalArgumentException) {
-                    result.success(e.message)
+                "answerFile" -> core("answerFile", mapOf("id" to call.argument<String>("id"), "accept" to (call.argument<Boolean>("accept") == true)))
+                "unpair" -> core("unpair")
+                "reconnect" -> core("reconnect")
+                "updateSettings" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    core("updateSettings", (call.arguments as? Map<String, Any?>) ?: emptyMap())
                 }
                 "openBatterySettings" -> {
                     startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
@@ -144,6 +160,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Ouvre un fichier choisi et le confie au coeur. Le descripteur est ouvert
+     * ici, ou l'autorisation de lecture a ete accordee.
+     */
+    private fun sendFile(uri: Uri, cb: (Any?) -> Unit) {
+        var name: String? = null
+        var size = -1L
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+                if (it.moveToFirst()) {
+                    if (!it.isNull(0)) name = it.getString(0)
+                    if (!it.isNull(1)) size = it.getLong(1)
+                }
+            }
+        }
+        val pfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            ?: return cb("Lecture du fichier impossible.")
+        val n = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "fichier"
+        client.call("sendFile", mapOf("name" to n, "size" to size), pfd, cb)
+    }
+
     @Deprecated("API des resultats d'activite de FlutterActivity")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
@@ -156,10 +193,7 @@ class MainActivity : FlutterActivity() {
                 if (resultCode != RESULT_OK || uri == null) {
                     r.success("annule")
                 } else {
-                    bg.execute {
-                        val err = core.pair(uri)
-                        main.post { r.success(err) }
-                    }
+                    client.call("pair", mapOf("uri" to uri)) { r.success(it) }
                 }
             }
             REQ_FILES -> {
@@ -173,13 +207,25 @@ class MainActivity : FlutterActivity() {
                     data.data?.let { add(it) }
                     data.clipData?.let { cd -> for (i in 0 until cd.itemCount) add(cd.getItemAt(i).uri) }
                 }.distinct()
-                r.success(uris.mapNotNull { core.sendFile(it) }.firstOrNull())
+                if (uris.isEmpty()) {
+                    r.success("annule")
+                    return
+                }
+                // Un resultat par fichier ; la premiere erreur est rendue.
+                var left = uris.size
+                var firstError: Any? = null
+                for (u in uris) sendFile(u) { err ->
+                    if (firstError == null) firstError = err
+                    if (--left == 0) r.success(firstError)
+                }
             }
         }
     }
 
     override fun onDestroy() {
-        stateListener?.let { core.removeListener(it) }
+        main.removeCallbacks(releaseUi)
+        events = null
+        client.unbind()
         super.onDestroy()
     }
 }

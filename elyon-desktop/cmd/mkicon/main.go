@@ -8,6 +8,11 @@
 // fleche vers la gauche en bas.
 //
 //	go run ./cmd/mkicon            (depuis elyon-desktop)
+//
+// Avec -android, ecrit aussi les icones de l'application Android (meme
+// tuile, cinq densites) et la copie 512 px des ressources Flutter :
+//
+//	go run ./cmd/mkicon -android ../elyon-mobile
 package main
 
 import (
@@ -221,6 +226,7 @@ func fail(err error) {
 func main() {
 	dir := flag.String("dir", "assets", "dossier de sortie de elyon.ico et elyon.png")
 	syso := flag.String("syso", "cmd/elyon", "dossier des ressources Windows d'elyon.exe (.syso)")
+	android := flag.String("android", "", "dossier du projet elyon-mobile (icones de l'APK), facultatif")
 	flag.Parse()
 	if err := os.MkdirAll(*dir, 0o755); err != nil {
 		fail(err)
@@ -249,4 +255,44 @@ func main() {
 		}
 	}
 	fmt.Println("ecrit : elyon.ico, elyon.png et les ressources .syso d'elyon.exe")
+	if *android != "" {
+		if err := writeAndroid(*android, big.Bytes()); err != nil {
+			fail(err)
+		}
+		fmt.Println("ecrit : icones Android (mipmap-*/ic_launcher.png) et assets/icons/elyon.png")
+	}
+}
+
+// androidDensities : taille de l'icone de lanceur (48 dp) par densite.
+var androidDensities = []struct {
+	dir  string
+	size int
+}{
+	{"mipmap-mdpi", 48}, {"mipmap-hdpi", 72}, {"mipmap-xhdpi", 96},
+	{"mipmap-xxhdpi", 144}, {"mipmap-xxxhdpi", 192},
+}
+
+// writeAndroid ecrit les icones de l'APK. Android 8 et plus affiche l'icone
+// adaptative (res/mipmap-anydpi-v26, vectorielle, meme trace) ; ces PNG
+// servent aux lanceurs qui ne la gerent pas et a la fiche de l'application.
+func writeAndroid(project string, png512 []byte) error {
+	res := filepath.Join(project, "android", "app", "src", "main", "res")
+	for _, d := range androidDensities {
+		var b bytes.Buffer
+		if err := png.Encode(&b, render(d.size)); err != nil {
+			return err
+		}
+		dir := filepath.Join(res, d.dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "ic_launcher.png"), b.Bytes(), 0o644); err != nil {
+			return err
+		}
+	}
+	icons := filepath.Join(project, "assets", "icons")
+	if err := os.MkdirAll(icons, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(icons, "elyon.png"), png512, 0o644)
 }

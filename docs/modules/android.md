@@ -2,18 +2,24 @@
 
 Chemin : elyon-mobile/ (Kotlin dans android/app/src/main/kotlin/com/elyon/, interface dans lib/).
 
-Statut : implémenté et validé de bout en bout sur émulateur (Android 15, API 35) avec le vrai elyon.exe. 19 tests Kotlin (dont tous les vecteurs partagés avec le Go et les 49 cas de l'assainisseur HTML), 6 tests Flutter. À valider sur un téléphone réel : voir « Limites ».
+Statut : implémenté et validé de bout en bout sur émulateur (Android 15, API 35) avec le vrai elyon.exe. 21 tests Kotlin (dont tous les vecteurs partagés avec le Go et les 49 cas de l'assainisseur HTML), 6 tests Flutter. À valider sur un téléphone réel : voir « Limites ».
 
 ## Architecture (cahier des charges, section 8)
 
 ```
+── processus « :ui » (libéré 1 min après que l'interface a quitté l'écran) ──
 Flutter (lib/)            interface seulement : 3 onglets, aucun réseau ni cryptographie
    │  canal « elyon/core » (actions) et « elyon/state » (état poussé)
-MainActivity.kt           pont ; appels réseau hors du fil principal
+MainActivity.kt           pont ; lit le presse-papiers et ouvre les fichiers choisis
+entry/ScanActivity.kt     scan du QR code (CameraX)
+ipc/CoreClient.kt         liaison au cœur (Messenger), actions en file
+   │  ipc/CoreIpc.kt : valeurs en JSON, fichier en descripteur ouvert
+── processus principal (jamais de Flutter) ──
+service/CoreBridgeService.kt  service de liaison non exporté, état regroupé toutes les 50 ms
 service/ElyonCore.kt      cœur unique de l'application : appairage, connexion,
                           presse-papiers, historique, fichiers, modes d'énergie
 service/ElyonService.kt   service de premier plan « specialUse » (garde la connexion)
-entry/                    tuile, lecture transparente, partage, scan QR, actions de notification, démarrage
+entry/                    tuile, lecture transparente, partage, actions de notification, démarrage
 core/                     crypto, protocol, pairing, clip, net, history, transfer (portables, testés sur JVM)
 ```
 
@@ -54,8 +60,19 @@ Dépendances : SDK Android, Kotlin, CameraX et ZXing (scan du QR code uniquement
 | Android → PC (tuile) | Texte reçu par le PC |
 | Fichier Android → PC (3 Mo, sélecteur système) | Reçu dans Downloads\Elyon, taille et SHA-256 identiques |
 | Version release (R8, obfuscation) | Démarre et se reconnecte |
+| Interface dans son processus (« :ui ») | État reçu du cœur ; copie PC → Android, « Copier et envoyer » Android → PC, fichier de 2 Mo (descripteur passé entre processus) : SHA-256 identique |
+| Mémoire, interface fermée | Processus « :ui » terminé 1 min après la sortie ; service seul : **16,2 Mo PSS** (cible 15 à 30 Mo, contre 66 Mo avant la séparation) ; il reçoit toujours les copies du PC |
+| Icône et écran de démarrage | Logo d'elyon.exe dans le tiroir d'applications et au lancement |
 
 Défauts trouvés et corrigés pendant ces essais : course entre l'appairage et le démarrage du service (connexions en double), boucle de démarrage du service qui faisait rejeter les notifications par Android (« enqueue rate »), autorisation temporaire d'un fichier partagé perdue avant la lecture.
+
+## Logo
+
+Même trace que l'icône d'elyon.exe (cmd/mkicon) : icône adaptative vectorielle (res/drawable/ic_launcher_foreground.xml, fond blanc, version monochrome pour les icônes à thème), icône des notifications et de la tuile (ic_elyon), écran de démarrage. Les PNG (mipmap-*/ic_launcher.png, assets/icons/elyon.png) sont produits par :
+
+```
+cd elyon-desktop && go run ./cmd/mkicon -android ../elyon-mobile
+```
 
 ## Construction
 
@@ -70,7 +87,7 @@ APK release : arm64 8,3 Mo, armeabi-v7a 7,7 Mo, x86_64 8,4 Mo (bibliothèques na
 
 ## Limites connues
 
-- **Mémoire** : 66 Mo (PSS) une fois l'interface fermée, au lieu de 15 à 30 Mo visés. Le moteur Flutter et la machine virtuelle Dart restent chargés dans le processus après la fermeture de l'interface. Correction prévue : interface Flutter dans un processus séparé du service (canal Messenger ou AIDL).
+- **Mémoire** : le moteur Flutter (environ 50 Mo) ne vit que dans le processus « :ui ». Une minute après que l'interface a quitté l'écran, ce processus se termine ; Android recrée l'activité à l'identique au retour (démarrage à froid de Flutter, moins d'une seconde). Le délai ne s'applique pas pendant un scan ou un choix de fichier.
 - **À valider sur un téléphone réel** (voir docs/sprint0.md) : sommeil du processeur écran éteint, gestionnaires de batterie des constructeurs, latence Wi-Fi et point d'accès, consommation sur 8 h, caméra réelle pour le scan, réception d'un fichier envoyé par le PC (le sélecteur de fichier du PC n'a pas pu être automatisé ; le même code est couvert par les tests de transfert dans les deux sens).
 - Un seul PC appairé à la fois.
 - Images : seules les copies texte et texte enrichi sont synchronisées ; les images passent par l'envoi de fichier.

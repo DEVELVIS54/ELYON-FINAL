@@ -380,12 +380,24 @@ class ElyonCore private constructor(context: Context) {
             Log.i(TAG, "ouverture du fichier partage impossible : ${e.message}")
             return "Lecture du fichier impossible."
         }
+        return sendFile(name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "fichier", size, pfd)
+    }
+
+    /**
+     * Envoie un fichier deja ouvert (descripteur recu de l'interface, qui tourne
+     * dans un autre processus). Le descripteur est ferme ici dans tous les cas.
+     */
+    fun sendFile(fileName: String, knownSize: Long, pfd: android.os.ParcelFileDescriptor): String? {
+        if (conn == null) {
+            pfd.close()
+            return "PC non connecté."
+        }
+        var size = knownSize
         if (size < 0) size = pfd.statSize // taille reelle si le fournisseur ne l'a pas donnee
         if (size < 0) {
             pfd.close()
             return "Taille du fichier inconnue."
         }
-        val fileName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "fichier"
         val input = android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd)
         Log.i(TAG, "envoi d'un fichier au PC (${TransferFrames.formatSize(size)})")
         io.execute {
