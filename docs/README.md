@@ -20,6 +20,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | modules/tray.md | Module tray (Go) : icône de la zone de notification |
 | modules/transfer.md | Module transfer (Go), avec la spécification des trames de fichier |
 | modules/app.md | Application Windows (cmd/elyon), avec le contenu des trames presse-papiers |
+| modules/android.md | Application Android : architecture, correspondance avec le Go, essais de bout en bout |
 | sprint0.md | Sprint 0 : validations Android sur émulateur (tuile, Doze, latence) |
 | modules/ui.md | Fenêtre du PC : API locale (Go) et interface Flutter Windows |
 
@@ -40,7 +41,7 @@ Elyon synchronise le presse-papiers et transfère des fichiers entre un PC Windo
 | transfer | PC (Go) | Implémenté (17 tests) ; essai réel avec le téléphone à faire |
 | ui (fenêtre du PC) | PC (Go + Flutter) | Implémenté (Go : 14 tests + essai de bout en bout ; Flutter : 11 tests) ; elyon_ui.exe compilé et vérifié à l'écran ; essai avec le téléphone à faire |
 | Sprint 0 Android | Émulateur (API 35) | Validé sur émulateur : tuile, refus de lecture en arrière-plan, notification du PC, Doze, latence p95 4,5 ms ; à refaire sur le téléphone (voir sprint0.md) |
-| Android (Kotlin) | Mobile | Code de l'application encore vide ; essai du Sprint 0 dans spikes/clipboard-tile-android |
+| Android (Kotlin + Flutter) | Mobile | Implémenté (19 tests Kotlin, 6 tests Flutter) et validé de bout en bout sur émulateur avec elyon.exe ; mémoire du service et essais sur téléphone réel à faire (voir modules/android.md) |
 
 ## Détecteur de courses
 
@@ -64,6 +65,12 @@ Depuis le dossier elyon-desktop :
 - powershell -File scripts\race.ps1 (tests sous le détecteur de courses ; -Clipboard pour le vrai presse-papiers ; demande MinGW-w64 64 bits)
 - powershell -File scripts\firewall.ps1 (règles du pare-feu, en administrateur ; -Status pour les lister)
 - go run ./cmd/mkicon (régénérer l'icône et les ressources Windows d'elyon.exe)
+
+Depuis le dossier elyon-mobile :
+
+- flutter analyze et flutter test
+- android\gradlew :app:testDebugUnitTest (tests Kotlin sur les vecteurs partagés)
+- flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
 
 Depuis le dossier elyon-desktop/ui :
 
